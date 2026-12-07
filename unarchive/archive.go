@@ -49,7 +49,7 @@ func (u *Unarchiver) Unarchive(archivePath, archiveName, destinationPath string)
 	}
 	unarchiver, ok := archive.(archiver.Unarchiver)
 	if !ok {
-		return fmt.Errorf("format specified by source filename is not an archive format: " + archiveName)
+		return fmt.Errorf("format specified by source filename is not an archive format: %s", archiveName)
 	}
 	if !u.BypassInspection {
 		if err = inspectArchive(archive, archivePath, destinationPath); err != nil {
@@ -153,7 +153,7 @@ func inspectArchive(archive interface{}, localArchivePath, destinationDir string
 	destinationDir = strings.TrimSuffix(destinationDir, string(os.PathSeparator))
 	walker, ok := archive.(archiver.Walker)
 	if !ok {
-		return fmt.Errorf("couldn't inspect archive: " + localArchivePath)
+		return fmt.Errorf("couldn't inspect archive: %s", localArchivePath)
 	}
 
 	uplinksValidator := newUplinksValidator()

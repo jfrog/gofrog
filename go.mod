@@ -1,10 +1,10 @@
 module github.com/jfrog/gofrog
 
-go 1.22
+go 1.24
 
 require (
 	github.com/gookit/color v1.5.4
-	github.com/jfrog/archiver/v3 v3.6.6-0.20261127095331-3026d2512ed5
+	github.com/jfrog/archiver/v3 v3.6.6-0.20261207062123-c6ddf77630a0
 	github.com/minio/sha256-simd v1.0.1
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.9.0
@@ -15,7 +15,7 @@ require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dsnet/compress v0.0.1 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
-	github.com/klauspost/compress v1.17.9 // indirect
+	github.com/klauspost/compress v1.18.7 // indirect
 	github.com/klauspost/cpuid/v2 v2.2.3 // indirect
 	github.com/klauspost/pgzip v1.2.6 // indirect
 	github.com/nwaples/rardecode/v2 v2.2.2 // indirect
