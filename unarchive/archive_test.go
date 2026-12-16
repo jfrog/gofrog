@@ -1,6 +1,7 @@
 package unarchive
 
 import (
+	"archive/tar"
 	"os"
 	"path/filepath"
 	"testing"
@@ -160,4 +161,59 @@ func runUnarchive(t *testing.T, uarchiver Unarchiver, archiveFileName, sourceDir
 	archivePath := filepath.Join("testdata", sourceDir, archiveFileName)
 	assert.True(t, IsSupportedArchive(archivePath))
 	return uarchiver.Unarchive(filepath.Join("testdata", sourceDir, archiveFileName), archiveFileName, targetDir)
+}
+
+// With BypassInspection, a hard link whose target is outside the destination is created too.
+func TestUnarchiveBypassInspectionHardLinkOutsideDestination(t *testing.T) {
+	tmpDir := t.TempDir()
+	destination := filepath.Join(tmpDir, "dest")
+	assert.NoError(t, os.Mkdir(destination, 0755))
+	assert.NoError(t, os.WriteFile(filepath.Join(tmpDir, "outside.txt"), []byte("outside"), 0644))
+	archivePath := filepath.Join(tmpDir, "hardlink.tar")
+	writeTar(t, archivePath, []*tar.Header{{Name: "h", Typeflag: tar.TypeLink, Linkname: "../outside.txt"}})
+
+	uarchiver := Unarchiver{BypassInspection: true}
+	assert.NoError(t, uarchiver.Unarchive(archivePath, "hardlink.tar", destination))
+	content, err := os.ReadFile(filepath.Join(destination, "h"))
+	assert.NoError(t, err)
+	assert.Equal(t, "outside", string(content))
+}
+
+// With BypassInspection, a link may point outside the destination, but nothing is written through it: the entry
+// is skipped and Unarchive returns nil.
+func TestUnarchiveBypassInspectionNoWriteThroughOutsideLink(t *testing.T) {
+	tmpDir := t.TempDir()
+	destination := filepath.Join(tmpDir, "dest")
+	outsideDir := filepath.Join(tmpDir, "outside")
+	assert.NoError(t, os.Mkdir(destination, 0755))
+	assert.NoError(t, os.Mkdir(outsideDir, 0755))
+	archivePath := filepath.Join(tmpDir, "write-through.tar")
+	writeTar(t, archivePath, []*tar.Header{
+		{Name: "link", Typeflag: tar.TypeSymlink, Linkname: outsideDir},
+		{Name: "link/file", Typeflag: tar.TypeReg, Mode: 0644, Size: int64(len("evil"))},
+	})
+
+	uarchiver := Unarchiver{BypassInspection: true}
+	assert.NoError(t, uarchiver.Unarchive(archivePath, "write-through.tar", destination))
+	target, err := os.Readlink(filepath.Join(destination, "link"))
+	assert.NoError(t, err)
+	assert.Equal(t, outsideDir, target)
+	assert.NoFileExists(t, filepath.Join(outsideDir, "file"))
+}
+
+// writeTar writes a tar archive with headers; a regular file's body is "evil", as long as its Size.
+func writeTar(t *testing.T, archivePath string, headers []*tar.Header) {
+	t.Helper()
+	f, err := os.Create(archivePath)
+	assert.NoError(t, err)
+	tw := tar.NewWriter(f)
+	for _, header := range headers {
+		assert.NoError(t, tw.WriteHeader(header))
+		if header.Typeflag == tar.TypeReg {
+			_, err = tw.Write([]byte("evil"))
+			assert.NoError(t, err)
+		}
+	}
+	assert.NoError(t, tw.Close())
+	assert.NoError(t, f.Close())
 }
