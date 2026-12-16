@@ -14,6 +14,9 @@ import (
 )
 
 type Unarchiver struct {
+	// BypassInspection skips the archive inspection before extraction, and lets the extraction create symbolic and
+	// hard links whose targets are outside the destination directory. An entry whose path goes through such a link
+	// is skipped and logged, and Unarchive still returns nil. Use it only for trusted archives.
 	BypassInspection bool
 	StripComponents  int
 }
@@ -47,7 +50,7 @@ func (u *Unarchiver) Unarchive(archivePath, archiveName, destinationPath string)
 	}
 	unarchiver, ok := archive.(archiver.Unarchiver)
 	if !ok {
-		return fmt.Errorf("format specified by source filename is not an archive format: " + archiveName)
+		return fmt.Errorf("format specified by source filename is not an archive format: %s", archiveName)
 	}
 	if !u.BypassInspection {
 		if err = inspectArchive(archive, archivePath, destinationPath); err != nil {
@@ -56,6 +59,13 @@ func (u *Unarchiver) Unarchive(archivePath, archiveName, destinationPath string)
 	}
 
 	return unarchiver.Unarchive(archivePath, destinationPath)
+}
+
+// configureTar sets the options shared by tar and all the compressed tar formats, which embed *archiver.Tar.
+func (u *Unarchiver) configureTar(tar *archiver.Tar) {
+	tar.OverwriteExisting = true
+	tar.StripComponents = u.StripComponents
+	tar.AllowLinksOutsideDestination = u.BypassInspection
 }
 
 // Instead of using 'archiver.byExtension' that by default sets OverwriteExisting to false, we implement our own.
@@ -75,48 +85,41 @@ func (u *Unarchiver) byExtension(filename string) (interface{}, error) {
 		return archiveInstance, nil
 	case *archiver.Tar:
 		archiveInstance := archiver.NewTar()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance)
 		return archiveInstance, nil
 	case *archiver.TarBrotli:
 		archiveInstance := archiver.NewTarBrotli()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarBz2:
 		archiveInstance := archiver.NewTarBz2()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarGz:
 		archiveInstance := archiver.NewTarGz()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarLz4:
 		archiveInstance := archiver.NewTarLz4()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarSz:
 		archiveInstance := archiver.NewTarSz()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarXz:
 		archiveInstance := archiver.NewTarXz()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.TarZstd:
 		archiveInstance := archiver.NewTarZstd()
-		archiveInstance.OverwriteExisting = true
-		archiveInstance.StripComponents = u.StripComponents
+		u.configureTar(archiveInstance.Tar)
 		return archiveInstance, nil
 	case *archiver.Zip:
 		archiveInstance := archiver.NewZip()
 		archiveInstance.OverwriteExisting = true
 		archiveInstance.StripComponents = u.StripComponents
+		archiveInstance.AllowLinksOutsideDestination = u.BypassInspection
 		return archiveInstance, nil
 	case *archiver.Gz:
 		return archiver.NewGz(), nil
@@ -142,7 +145,7 @@ func inspectArchive(archive interface{}, localArchivePath, destinationDir string
 	destinationDir = strings.TrimSuffix(destinationDir, string(os.PathSeparator))
 	walker, ok := archive.(archiver.Walker)
 	if !ok {
-		return fmt.Errorf("couldn't inspect archive: " + localArchivePath)
+		return fmt.Errorf("couldn't inspect archive: %s", localArchivePath)
 	}
 
 	uplinksValidator := newUplinksValidator()

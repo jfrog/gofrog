@@ -26,7 +26,7 @@ func RunCmdOutput(config CmdConfig) (string, error) {
 		cmd.Stderr = os.Stderr
 	} else {
 		cmd.Stderr = config.GetErrWriter()
-		defer config.GetErrWriter().Close()
+		defer func() { _ = config.GetErrWriter().Close() }()
 	}
 	output, err := cmd.Output()
 	return string(output), err
@@ -45,14 +45,14 @@ func RunCmd(config CmdConfig) error {
 		cmd.Stdout = os.Stdout
 	} else {
 		cmd.Stdout = config.GetStdWriter()
-		defer config.GetStdWriter().Close()
+		defer func() { _ = config.GetStdWriter().Close() }()
 	}
 
 	if config.GetErrWriter() == nil {
 		cmd.Stderr = os.Stderr
 	} else {
 		cmd.Stderr = config.GetErrWriter()
-		defer config.GetErrWriter().Close()
+		defer func() { _ = config.GetErrWriter().Close() }()
 	}
 	err := cmd.Start()
 	if err != nil {
@@ -97,7 +97,7 @@ func RunCmdWithOutputParser(config CmdConfig, prompt bool, regExpStruct ...*CmdO
 		for stdoutReader.Scan() {
 			line, _ := processLine(regExpStruct, stdoutReader.Text(), errChan)
 			if prompt {
-				fmt.Fprintf(os.Stderr, line+"\n")
+				fmt.Fprintln(os.Stderr, line)
 			}
 			stdoutBuilder.WriteString(line)
 			stdoutBuilder.WriteRune('\n')
@@ -110,7 +110,7 @@ func RunCmdWithOutputParser(config CmdConfig, prompt bool, regExpStruct ...*CmdO
 		for stderrReader.Scan() {
 			line, hasError := processLine(regExpStruct, stderrReader.Text(), errChan)
 			if prompt {
-				fmt.Fprintf(os.Stderr, line+"\n")
+				fmt.Fprintln(os.Stderr, line)
 			}
 			stderrBuilder.WriteString(line)
 			stderrBuilder.WriteRune('\n')
