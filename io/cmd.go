@@ -97,7 +97,7 @@ func RunCmdWithOutputParser(config CmdConfig, prompt bool, regExpStruct ...*CmdO
 		for stdoutReader.Scan() {
 			line, _ := processLine(regExpStruct, stdoutReader.Text(), errChan)
 			if prompt {
-				fmt.Fprintf(os.Stderr, line+"\n")
+				fmt.Fprintln(os.Stderr, line)
 			}
 			stdoutBuilder.WriteString(line)
 			stdoutBuilder.WriteRune('\n')
@@ -110,7 +110,7 @@ func RunCmdWithOutputParser(config CmdConfig, prompt bool, regExpStruct ...*CmdO
 		for stderrReader.Scan() {
 			line, hasError := processLine(regExpStruct, stderrReader.Text(), errChan)
 			if prompt {
-				fmt.Fprintf(os.Stderr, line+"\n")
+				fmt.Fprintln(os.Stderr, line)
 			}
 			stderrBuilder.WriteString(line)
 			stderrBuilder.WriteRune('\n')
