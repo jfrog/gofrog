@@ -179,6 +179,30 @@ func TestUnarchiveBypassInspectionHardLinkOutsideDestination(t *testing.T) {
 	assert.Equal(t, "outside", string(content))
 }
 
+// With BypassInspection, a regular file entry with the name of an earlier hard link to an outside file replaces the
+// link, and the outside file doesn't change. archiver decides this; the test fails if archiver changes it.
+func TestUnarchiveBypassInspectionFileReplacesOutsideHardLink(t *testing.T) {
+	tmpDir := t.TempDir()
+	destination := filepath.Join(tmpDir, "dest")
+	assert.NoError(t, os.Mkdir(destination, 0755))
+	outsideFile := filepath.Join(tmpDir, "outside.txt")
+	assert.NoError(t, os.WriteFile(outsideFile, []byte("outside"), 0644))
+	archivePath := filepath.Join(tmpDir, "hardlink-then-file.tar")
+	writeTar(t, archivePath, []*tar.Header{
+		{Name: "h", Typeflag: tar.TypeLink, Linkname: "../outside.txt"},
+		{Name: "h", Typeflag: tar.TypeReg, Mode: 0644, Size: int64(len("evil"))},
+	})
+
+	uarchiver := Unarchiver{BypassInspection: true}
+	assert.NoError(t, uarchiver.Unarchive(archivePath, "hardlink-then-file.tar", destination))
+	content, err := os.ReadFile(filepath.Join(destination, "h"))
+	assert.NoError(t, err)
+	assert.Equal(t, "evil", string(content))
+	content, err = os.ReadFile(outsideFile)
+	assert.NoError(t, err)
+	assert.Equal(t, "outside", string(content))
+}
+
 // With BypassInspection, a link may point outside the destination, but nothing is written through it: the entry
 // is skipped and Unarchive returns nil.
 func TestUnarchiveBypassInspectionNoWriteThroughOutsideLink(t *testing.T) {
