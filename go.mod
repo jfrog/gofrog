@@ -4,7 +4,7 @@ go 1.24
 
 require (
 	github.com/gookit/color v1.5.4
-	github.com/jfrog/archiver/v3 v3.6.6-0.20261221051855-bacabbb873c3
+	github.com/jfrog/archiver/v3 v3.6.6
 	github.com/minio/sha256-simd v1.0.1
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.9.0
