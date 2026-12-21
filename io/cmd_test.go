@@ -2,10 +2,14 @@ package io
 
 import (
 	"errors"
+	"fmt"
+	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var matchAllRegexp = regexp.MustCompile(".*")
@@ -36,6 +40,41 @@ func TestRunCmdWithOutputParserError(t *testing.T) {
 	})
 	assert.ErrorContains(t, err, "parsing error")
 	assert.False(t, exitOk)
+}
+
+func TestRunCmdWithOutputParserPromptPreservesPercent(t *testing.T) {
+	const helper = "GOFROG_TEST_PERCENT_HELPER"
+	const stdoutLine = "coverage: 0.0% of statements"
+	const stderrLine = "progress: 100% done"
+
+	if os.Getenv(helper) == "1" {
+		fmt.Fprintln(os.Stdout, stdoutLine)
+		fmt.Fprintln(os.Stderr, stderrLine)
+		os.Exit(0)
+	}
+
+	t.Setenv(helper, "1")
+	executable, err := os.Executable()
+	require.NoError(t, err)
+	capture, err := os.CreateTemp(t.TempDir(), "prompt")
+	require.NoError(t, err)
+	defer capture.Close()
+
+	originalStderr := os.Stderr
+	defer func() { os.Stderr = originalStderr }()
+	os.Stderr = capture
+	config := NewCommand(executable, "", []string{"-test.run=^TestRunCmdWithOutputParserPromptPreservesPercent$"})
+	stdout, stderr, exitOK, err := RunCmdWithOutputParser(config, true)
+	os.Stderr = originalStderr
+
+	require.NoError(t, err)
+	require.True(t, exitOK)
+	require.NoError(t, capture.Close())
+	prompt, err := os.ReadFile(capture.Name())
+	require.NoError(t, err)
+	assert.Equal(t, stdoutLine+"\n", stdout)
+	assert.Equal(t, stderrLine+"\n", stderr)
+	assert.ElementsMatch(t, []string{stdoutLine, stderrLine}, strings.Split(strings.TrimSuffix(string(prompt), "\n"), "\n"))
 }
 
 var processLineCases = []struct {
